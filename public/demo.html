@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pulse Chat: interface demo</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="conn-banner" class="conn-banner error" hidden>Connection lost. Messages can’t be sent until you reconnect.</div>
+  <div id="app-view" class="app">
+    <aside class="sidebar">
+      <header class="side-head">
+        <div class="me"><span class="avatar">MK</span><div><strong>maya_k</strong><span id="conn-pill" class="pill online">Connected</span></div></div>
+        <div class="head-actions">
+          <button id="bell-btn" class="icon-btn" aria-label="Notifications">&#128276;<span id="bell-badge" class="badge">2</span></button>
+          <button id="toggle-conn" class="icon-btn" title="Demo: simulate losing and regaining the connection" aria-label="Simulate disconnect">&#9889;</button>
+        </div>
+      </header>
+      <div class="side-actions"><button class="btn primary small">New chat</button><button class="btn ghost small">New group</button></div>
+      <input id="room-filter" class="search" type="search" placeholder="Filter conversations" aria-label="Filter conversations">
+      <ul id="room-list" class="room-list"></ul>
+    </aside>
+    <main class="chat">
+      <section class="chat-panel">
+        <header class="chat-head">
+          <button id="back-btn" class="icon-btn back" aria-label="Back to conversations">&larr;</button>
+          <span id="chat-avatar" class="avatar"></span>
+          <div class="chat-title"><strong id="chat-name"></strong><span id="chat-status" class="muted"></span></div>
+          <button class="btn ghost small" id="add-member-btn" hidden>Add member</button>
+        </header>
+        <div id="messages" class="messages"></div>
+        <div id="typing" class="typing"></div>
+        <form id="composer" class="composer" autocomplete="off">
+          <textarea id="composer-input" rows="1" placeholder="Write a message" aria-label="Message"></textarea>
+          <button class="btn primary" id="send-btn" type="submit">Send</button>
+        </form>
+      </section>
+    </main>
+  </div>
+  <div id="notif-panel" class="notif-panel" hidden>
+    <header><strong>Notifications</strong></header>
+    <ul>
+      <li class="unread">Dev Crew: new message from Arjun<small>Today, 10:42</small></li>
+      <li class="unread">priya added you to the group "Dev Crew"<small>Today, 09:15</small></li>
+      <li>Weekend Hike: sam joined<small>Yesterday, 18:20</small></li>
+    </ul>
+  </div>
+  <div id="toasts" class="toasts"></div>
+
+  <script>
+    // Static demo: no server needed. All data below is invented example content.
+    const $ = (s) => document.querySelector(s);
+    const at = (h, m, daysAgo = 0) => { const d = new Date(); d.setDate(d.getDate() - daysAgo); d.setHours(h, m, 0, 0); return d.toISOString(); };
+    const ME = 'maya_k';
+    const rooms = [
+      { id: 'a', name: 'Arjun', type: 'direct', online: true, unread: 2, members: ['Arjun'], msgs: [
+        ['Arjun', 'Morning! Did the staging deploy finish?', at(9, 58, 1)],
+        [ME, 'Yes, all green. I’m checking the websocket reconnect logic now.', at(10, 2, 1)],
+        ['Arjun', 'Nice. Can you also verify unread counts survive a refresh?', at(9, 30)],
+        ['Arjun', 'They should come from the server, not local state.', at(9, 31)]] },
+      { id: 'b', name: 'Dev Crew', type: 'group', online: true, unread: 0, members: ['Arjun', 'Priya', 'Sam'], msgs: [
+        ['Priya', 'Standup moved to 11:30 today.', at(8, 45)],
+        [ME, 'Works for me.', at(8, 47)],
+        ['Sam', 'Same. I’ll share the release notes before then.', at(8, 52)]] },
+      { id: 'c', name: 'Priya', type: 'direct', online: false, unread: 0, members: ['Priya'], msgs: [
+        [ME, 'Thanks for reviewing the PR!', at(17, 5, 2)],
+        ['Priya', 'Anytime. Left two small comments.', at(17, 20, 2)]] },
+      { id: 'd', name: 'Weekend Hike', type: 'group', online: false, unread: 0, members: ['Sam', 'Lena'], msgs: [
+        ['Lena', 'Trail opens at 6. Meet at the gate?', at(18, 10, 3)],
+        ['Sam', 'Yes. I’ll bring the maps.', at(18, 20, 3)]] },
+    ];
+    let active = null, connected = true;
+    const fmt = (d) => new Date(d).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const dayLabel = (d) => { const a = new Date(d), t = new Date(), y = new Date(); y.setDate(t.getDate() - 1); return a.toDateString() === t.toDateString() ? 'Today' : a.toDateString() === y.toDateString() ? 'Yesterday' : a.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }); };
+    const init = (n) => n.slice(0, 2).toUpperCase();
+    function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+
+    function renderRooms() {
+      const f = $('#room-filter').value.toLowerCase(), ul = $('#room-list');
+      ul.replaceChildren();
+      rooms.filter((r) => r.name.toLowerCase().includes(f)).forEach((r) => {
+        const last = r.msgs[r.msgs.length - 1];
+        const av = el('span', 'avatar' + (r.type === 'group' ? ' group' : ''), init(r.name));
+        if (r.type === 'direct' && r.online) av.append(el('span', 'dot'));
+        const li = el('li', 'room' + (r.id === active ? ' active' : '') + (r.unread ? ' unread' : ''));
+        li.tabIndex = 0;
+        const row = el('div', 'row'); row.append(el('span', 'name', r.name), el('span', 'time', fmt(last[2])));
+        const row2 = el('div', 'row2'); row2.append(el('span', 'preview', (last[0] === ME ? 'You: ' : r.type === 'group' ? last[0] + ': ' : '') + last[1]));
+        if (r.unread) row2.append(el('span', 'badge', String(r.unread)));
+        const meta = el('div', 'meta'); meta.append(row, row2);
+        li.append(av, meta);
+        li.addEventListener('click', () => open(r.id));
+        ul.append(li);
+      });
+    }
+    function renderChat() {
+      const r = rooms.find((x) => x.id === active); if (!r) return;
+      $('#chat-name').textContent = r.name;
+      $('#chat-avatar').textContent = init(r.name);
+      $('#chat-avatar').className = 'avatar' + (r.type === 'group' ? ' group' : '');
+      $('#chat-status').textContent = r.type === 'direct' ? (r.online ? 'Online' : 'Offline') : `${r.members.length + 1} members, ${r.online ? 2 : 1} online`;
+      $('#add-member-btn').hidden = r.type !== 'group';
+      const box = $('#messages'); box.replaceChildren();
+      let day = null;
+      r.msgs.forEach(([who, text, ts]) => {
+        const k = new Date(ts).toDateString();
+        if (k !== day) { day = k; box.append(el('div', 'day', dayLabel(ts))); }
+        const m = el('div', 'msg' + (who === ME ? ' mine' : ''));
+        if (who !== ME && r.type === 'group') m.append(el('div', 'who', who));
+        m.append(el('div', 'body', text), el('time', '', fmt(ts)));
+        box.append(m);
+      });
+      box.scrollTop = box.scrollHeight;
+    }
+    function open(id) {
+      active = id; const r = rooms.find((x) => x.id === id); r.unread = 0;
+      $('#app-view').classList.add('show-chat');
+      renderRooms(); renderChat();
+    }
+    
+
+    function send() {
+      const t = $('#composer-input').value.trim(); if (!t || !connected) return;
+      const r = rooms.find((x) => x.id === active); r.msgs.push([ME, t, new Date().toISOString()]);
+      $('#composer-input').value = ''; renderChat(); renderRooms();
+      // Simulated reply: typing indicator, then an incoming message.
+      const who = r.type === 'group' ? r.members[0] : r.name;
+      setTimeout(() => { if (active === r.id) $('#typing').textContent = `${who} is typing…`; }, 600);
+      setTimeout(() => {
+        $('#typing').textContent = '';
+        r.msgs.push([who, 'Sounds good. Thanks for the update!', new Date().toISOString()]);
+        if (active === r.id) renderChat(); else { r.unread++; toast(`${who}: Sounds good. Thanks for the update!`); }
+        renderRooms();
+      }, 2200);
+    }
+    function toast(text) { const t = el('div', 'toast', text); $('#toasts').append(t); setTimeout(() => t.remove(), 4000); }
+
+    $('#composer').addEventListener('submit', (e) => { e.preventDefault(); send(); });
+    $('#composer-input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+    $('#back-btn').addEventListener('click', () => $('#app-view').classList.remove('show-chat'));
+    $('#room-filter').addEventListener('input', renderRooms);
+    $('#bell-btn').addEventListener('click', () => { $('#notif-panel').hidden = !$('#notif-panel').hidden; });
+    $('#toggle-conn').addEventListener('click', () => {
+      connected = !connected;
+      const p = $('#conn-pill'); p.className = 'pill ' + (connected ? 'online' : 'offline'); p.textContent = connected ? 'Connected' : 'Disconnected';
+      $('#conn-banner').hidden = connected; $('#send-btn').disabled = !connected;
+    });
+    renderRooms(); open('b'); rooms[0].unread = 2; renderRooms();
+    $('#app-view').classList.remove('show-chat');
+    setTimeout(() => toast('Arjun: They should come from the server, not local state.'), 1200);
+  </script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pulse Chat</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="conn-banner" class="conn-banner" role="status" aria-live="polite" hidden></div>
+
+  <section id="auth-view" class="auth" hidden>
+    <form id="auth-form" class="auth-card" autocomplete="on" novalidate>
+      <h1>Pulse Chat</h1>
+      <p class="muted" id="auth-sub">Sign in to pick up your conversations.</p>
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" id="tab-login" aria-selected="true">Sign in</button>
+        <button type="button" role="tab" id="tab-register" aria-selected="false">Create account</button>
+      </div>
+      <label>Username<input id="auth-username" name="username" autocomplete="username" required minlength="3" maxlength="20" placeholder="e.g. maya_k"></label>
+      <label>Password<input id="auth-password" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="72" placeholder="At least 8 characters"></label>
+      <p id="auth-error" class="form-error" role="alert"></p>
+      <button class="btn primary" id="auth-submit" type="submit">Sign in</button>
+    </form>
+  </section>
+
+  <div id="app-view" class="app" hidden>
+    <aside id="sidebar" class="sidebar">
+      <header class="side-head">
+        <div class="me"><span class="avatar" id="me-avatar"></span><div><strong id="me-name"></strong><span id="conn-pill" class="pill offline">Connecting</span></div></div>
+        <div class="head-actions">
+          <button id="bell-btn" class="icon-btn" aria-label="Notifications">&#128276;<span id="bell-badge" class="badge" hidden>0</span></button>
+          <button id="logout-btn" class="icon-btn" aria-label="Sign out" title="Sign out">&#x2192;&#x2423;</button>
+        </div>
+      </header>
+      <div class="side-actions">
+        <button class="btn primary small" id="new-chat-btn">New chat</button>
+        <button class="btn ghost small" id="new-group-btn">New group</button>
+      </div>
+      <input id="room-filter" class="search" type="search" placeholder="Filter conversations" aria-label="Filter conversations">
+      <ul id="room-list" class="room-list"></ul>
+      <p id="room-empty" class="muted pad" hidden>No conversations yet. Start a new chat to say hello.</p>
+    </aside>
+
+    <main id="chat" class="chat">
+      <div id="chat-empty" class="chat-empty"><h2>Select a conversation</h2><p class="muted">Pick someone from the list or start a new chat.</p></div>
+      <section id="chat-panel" class="chat-panel" hidden>
+        <header class="chat-head">
+          <button id="back-btn" class="icon-btn back" aria-label="Back to conversations">&larr;</button>
+          <span class="avatar" id="chat-avatar"></span>
+          <div class="chat-title"><strong id="chat-name"></strong><span id="chat-status" class="muted"></span></div>
+          <button id="add-member-btn" class="btn ghost small" hidden>Add member</button>
+          <button id="leave-btn" class="btn ghost small" hidden>Leave</button>
+        </header>
+        <div id="messages" class="messages" aria-live="polite"></div>
+        <div id="typing" class="typing" aria-live="polite"></div>
+        <form id="composer" class="composer" autocomplete="off">
+          <textarea id="composer-input" rows="1" maxlength="2000" placeholder="Write a message" aria-label="Message"></textarea>
+          <button class="btn primary" type="submit" id="send-btn">Send</button>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <div id="notif-panel" class="notif-panel" hidden>
+    <header><strong>Notifications</strong><button id="notif-read" class="btn ghost small">Mark all read</button></header>
+    <ul id="notif-list"></ul>
+    <p id="notif-empty" class="muted pad">You're all caught up.</p>
+  </div>
+
+  <div id="modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <h2 id="modal-title"></h2>
+      <input id="modal-name" placeholder="Group name" maxlength="40" hidden>
+      <input id="modal-search" type="search" placeholder="Search people by username" aria-label="Search people">
+      <div id="modal-chips" class="chips"></div>
+      <ul id="modal-results" class="results"></ul>
+      <p id="modal-error" class="form-error" role="alert"></p>
+      <div class="modal-actions"><button class="btn ghost" id="modal-cancel">Cancel</button><button class="btn primary" id="modal-ok" hidden>Create group</button></div>
+    </div>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
